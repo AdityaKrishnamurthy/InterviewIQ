@@ -12,6 +12,7 @@ plans/
 node_modules
 .env.local
 dist
+coverage/
 build
 uploads
 .local_db.json

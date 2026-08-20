@@ -15,13 +15,13 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - run: npm ci
 
       - name: Run server tests
-        run: npm run test:server
+        run: npm run test:server -- --coverage
 
       - name: Run client tests
         run: npm run test:client
