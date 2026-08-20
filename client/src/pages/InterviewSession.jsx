@@ -398,7 +398,10 @@ const InterviewSession = () => {
                 }}>
                   {lastFeedback.score}/5
                 </span>
-                <div style={{ color: 'var(--ink)', flex: 1 }}>{lastFeedback.feedback}</div>
+                <div style={{ color: 'var(--ink)', flex: 1 }}>
+                  {lastFeedback.providerNotice && <p role="status">{lastFeedback.providerNotice}</p>}
+                  {lastFeedback.feedback}
+                </div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
                   Difficulty → <strong>{lastFeedback.newDifficulty}</strong>
                 </div>

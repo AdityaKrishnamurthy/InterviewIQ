@@ -80,6 +80,7 @@ router.post('/start', authMiddleware, async (req, res) => {
       id: crypto.randomUUID(),
       role: 'interviewer',
       content: initial.content,
+      topic: initial.topic,
       difficulty: 'medium',
       timestamp: new Date(),
     };
@@ -141,13 +142,13 @@ router.post('/answer', authMiddleware, async (req, res) => {
     // Fetch resume & JD context if available
     let resumeData = null;
     if (session.resumeId) {
-      const resumeObj = await resumeStore.findById(session.resumeId);
+      const resumeObj = await resumeStore.findByIdAndUserId(session.resumeId, req.user.id);
       if (resumeObj) resumeData = resumeObj.parsedData;
     }
 
     let jdData = null;
     if (session.jdId) {
-      const jdObj = await jdStore.findById(session.jdId);
+      const jdObj = await jdStore.findByIdAndUserId(session.jdId, req.user.id);
       if (jdObj) jdData = jdObj.parsedData;
     }
 
@@ -169,6 +170,7 @@ router.post('/answer', authMiddleware, async (req, res) => {
       id: crypto.randomUUID(),
       role: 'candidate',
       content: answer,
+      topic: lastInterviewerMsg?.topic || previousQuestion,
       score: evaluationResult.score,
       evaluation: evaluationResult.evaluation,
       difficulty: session.currentDifficulty,
@@ -193,6 +195,7 @@ router.post('/answer', authMiddleware, async (req, res) => {
       id: crypto.randomUUID(),
       role: 'interviewer',
       content: evaluationResult.nextQuestion,
+      topic: evaluationResult.topic,
       difficulty: evaluationResult.nextDifficulty,
       timestamp: new Date(),
     };
@@ -217,6 +220,7 @@ router.post('/answer', authMiddleware, async (req, res) => {
       evaluation: {
         score: evaluationResult.score,
         feedback: evaluationResult.evaluation,
+        providerNotice: evaluationResult.providerUnavailable ? 'AI providers are unavailable. This answer used practice scoring.' : undefined,
         newDifficulty: evaluationResult.nextDifficulty,
       },
     });
@@ -242,13 +246,13 @@ router.post('/:id/complete', authMiddleware, async (req, res) => {
 
     let resumeData = null;
     if (session.resumeId) {
-      const resumeObj = await resumeStore.findById(session.resumeId);
+      const resumeObj = await resumeStore.findByIdAndUserId(session.resumeId, req.user.id);
       if (resumeObj) resumeData = resumeObj.parsedData;
     }
 
     let jdData = null;
     if (session.jdId) {
-      const jdObj = await jdStore.findById(session.jdId);
+      const jdObj = await jdStore.findByIdAndUserId(session.jdId, req.user.id);
       if (jdObj) jdData = jdObj.parsedData;
     }
 
@@ -303,13 +307,14 @@ router.get('/:id/report', authMiddleware, async (req, res) => {
       // Auto-generate if not yet completed
       let resumeData = null;
       if (session.resumeId) {
-        const resumeObj = await resumeStore.findById(session.resumeId);
+        const resumeObj = await resumeStore.findByIdAndUserId(session.resumeId, req.user.id);
         if (resumeObj) resumeData = resumeObj.parsedData;
       }
 
+      const jdObj = session.jdId ? await jdStore.findByIdAndUserId(session.jdId, req.user.id) : null;
       const reportResults = await generateTruthfulnessAndReport({
         resumeData: req.user.demo ? demo.resume : resumeData,
-        jdData: req.user.demo ? demo.jd : null,
+        jdData: req.user.demo ? demo.jd : jdObj?.parsedData,
         sessionMessages: session.messages,
         targetRole: session.targetRole,
         persona: session.companyPersona,

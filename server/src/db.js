@@ -350,11 +350,12 @@ const sessionStore = {
       .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
   },
 
-  create: async ({ userId, resumeId, companyPersona, targetRole, currentDifficulty, messages, topicHistory, expiresAt }) => {
+  create: async ({ userId, resumeId, jdId, companyPersona, targetRole, currentDifficulty, messages, topicHistory, expiresAt }) => {
     if (!expiresAt && isDbConnected()) {
       const s = new Session({
         userId,
         resumeId,
+        jdId,
         companyPersona,
         targetRole,
         currentDifficulty,
@@ -372,6 +373,7 @@ const sessionStore = {
       userId: userId.toString(),
       expiresAt,
       resumeId: resumeId ? resumeId.toString() : null,
+      jdId: jdId ? jdId.toString() : null,
       companyPersona,
       targetRole,
       status: 'active',

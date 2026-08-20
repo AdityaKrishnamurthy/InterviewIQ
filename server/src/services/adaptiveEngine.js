@@ -128,7 +128,7 @@ const evaluateAndGenerateFollowup = async ({
   // Extract interview memory: weak points (candidate turns where score <= 2)
   const weakMemory = sessionHistory
     .filter((m) => m.role === 'candidate' && typeof m.score === 'number' && m.score <= 2)
-    .map((m) => `Topic: ${m.difficulty || 'medium'}, Response snippet: "${m.content.slice(0, 80)}...", Feedback: "${m.evaluation}"`);
+    .map((m) => `Topic: ${m.topic || 'Earlier question'}, Response snippet: "${m.content.slice(0, 80)}...", Feedback: "${m.evaluation}"`);
 
   const memoryContext =
     weakMemory.length > 0

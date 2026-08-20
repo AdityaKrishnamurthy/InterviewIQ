@@ -10,6 +10,7 @@ const MessageSchema = new mongoose.Schema({
   content: { type: String, required: true },
   score: { type: Number, default: null },
   evaluation: { type: String, default: '' },
+  topic: { type: String, default: '' },
   difficulty: {
     type: String,
     enum: ['easy', 'medium', 'hard'],
@@ -35,9 +36,10 @@ const SessionSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Resume',
   },
+  jdId: { type: mongoose.Schema.Types.ObjectId, ref: 'JobDescription' },
   companyPersona: {
     type: String,
-    enum: ['Google', 'Amazon', 'Startup', 'General'],
+    enum: ['Google', 'Amazon', 'Startup', 'General', 'Custom'],
     default: 'General',
   },
   targetRole: {
