@@ -1,8 +1,10 @@
 # InterviewIQ
 
-Adaptive AI Technical Interview Platform with Resume Deep-Dives and Job Description Cross-Examination.
+[Open the hosted app](https://interviewiq-yb5d.onrender.com) · [Run locally](#getting-started) · [Run the tests](#test-suites)
 
----
+Start with **Try a demo interview** to answer questions about a sample resume and backend engineering role. The guest interview uses local scoring, requires no API key, and expires after one hour. Sign up to upload your own resume or job description.
+
+<!-- Add the 30-second walkthrough GIF and final report screenshots here after recording. Show resume upload, persona selection, a changing follow-up, and the skill report. -->
 
 ## Overview
 
@@ -102,28 +104,28 @@ InterviewIQ is deployed as a single production service on **Render**:
 1. **Unified Production Build**: The client application is compiled via `npm run build --workspace=client` into `client/dist`.
 2. **SPA Serving & Express 5 Routing**: The Express backend statically serves `client/dist` and uses a fallback catch-all handler (`app.use((req, res) => res.sendFile(...))`) to route direct client URLs (such as `/dashboard` and `/resume`) to `index.html`.
 3. **API Protection**: Explicit `/api` 404 handlers ensure API errors always return structured JSON rather than falling through to HTML pages.
-4. **Free-Tier Keep-Alive**: An **UptimeRobot** monitor is configured to ping the application health endpoint every **5 minutes**. This prevents Render's free-tier instances from spinning down after 15 minutes of inactivity, ensuring instant response times for active users.
+4. **Cold starts**: `GET /api/ping` checks whether the API is accepting requests. The loaded app shows a waking message when the API is slow. A first visit to the sleeping single-service deployment must wait for Render to serve the page. An optional UptimeRobot HTTP monitor can check `/api/ping` every 10 minutes during demo hours.
 
 ---
 
 ## Getting Started
 
 ### Prerequisites
-- Node.js 18+
+- Node.js 24
 - npm (workspaces enabled)
-- Groq API Key and/or Google Gemini API Key
+- Groq or Gemini key for provider-backed interviews
 
 ### 1. Clone & Install
 
 ```bash
 git clone https://github.com/AdityaKrishnamurthy/InterviewIQ.git
 cd InterviewIQ
-npm install
+npm ci
 ```
 
 ### 2. Configure Environment
 
-Create a `.env.local` file in the root directory:
+Copy `.env.example` to `.env.local` and fill in the values you need:
 
 ```env
 PORT=5000
@@ -175,6 +177,8 @@ npm run dev
 | Method | Endpoint | Description | Auth |
 |---|---|---|---|
 | `GET` | `/api/session/personas` | Retrieve available interviewer personas | No |
+| `GET` | `/api/ping` | Check API readiness | No |
+| `POST` | `/api/session/demo` | Start a temporary interview with sample inputs | No |
 | `POST` | `/api/session/start` | Start session using active Resume + JD context | Yes |
 | `POST` | `/api/session/answer` | Submit answer; get evaluation & adaptive follow-up | Yes |
 | `POST` | `/api/session/:id/complete` | Complete session & generate Truthfulness Report | Yes |
