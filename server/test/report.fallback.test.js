@@ -1,4 +1,4 @@
-const { fallbackReport } = require('../src/services/report');
+const { fallbackReport, generateTruthfulnessAndReport } = require('../src/services/report');
 
 describe('fallbackReport', () => {
   it('converts an average 1-5 score into a 0-100 overall score', () => {
@@ -7,7 +7,7 @@ describe('fallbackReport', () => {
     expect(result.overallScore).toBe(100);
   });
 
-  it('produces 0 when every answer scored the minimum', () => {
+  it('produces 20 when every answer scored the minimum', () => {
     const qaPairs = [{ score: 1 }, { score: 1 }];
     const result = fallbackReport({ claimedSkills: ['React'], qaPairs });
     expect(result.overallScore).toBe(20);
@@ -41,5 +41,40 @@ describe('fallbackReport', () => {
     expect(Array.isArray(result.strengths)).toBe(true);
     expect(Array.isArray(result.weaknesses)).toBe(true);
     expect(Array.isArray(result.roadmap)).toBe(true);
+  });
+});
+
+test('lowers confidence for missing claims and raises it for consistent scored answers', async () => {
+  const report = await generateTruthfulnessAndReport({
+    resumeData: { skills: ['PostgreSQL', 'React', 'C++'] },
+    sessionMessages: [
+      { role: 'interviewer', content: 'How did you store records?' },
+      { role: 'candidate', content: 'PostgreSQL enforces a unique index.', score: 4 },
+      { role: 'interviewer', content: 'How do concurrent writes work?' },
+      { role: 'candidate', content: 'PostgreSQL handles conflicts at the transaction boundary.', score: 5 },
+      { role: 'interviewer', content: 'What about C++?' },
+      { role: 'candidate', content: 'I used C for this project.', score: 2 },
+    ],
+    useAI: false,
+  });
+  expect(report.skillConfidence.map(({ skill, score, status }) => [skill, score, status]))
+    .toEqual([['PostgreSQL', 5, 'strong'], ['React', 1, 'weak'], ['C++', 1, 'weak']]);
+});
+
+test('keeps the auditor report shape when a model omits optional sections', async () => {
+  const report = await generateTruthfulnessAndReport({
+    resumeData: { skills: ['React'] },
+    sessionMessages: [
+      { role: 'interviewer', content: 'What did you build with React?' },
+      { role: 'candidate', content: 'A reporting UI with memoized selectors.', score: 4 },
+    ],
+  }, async ({ systemPrompt }) => {
+    expect(systemPrompt).toContain('Claimed Resume Skills');
+    expect(systemPrompt).toContain('memoized selectors');
+    return { summary: 'Reviewed React trade-offs.' };
+  });
+  expect(report).toEqual({
+    overallScore: 80, summary: 'Reviewed React trade-offs.',
+    skillConfidence: [], strengths: [], weaknesses: [], roadmap: [],
   });
 });

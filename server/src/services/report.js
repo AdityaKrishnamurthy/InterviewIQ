@@ -3,7 +3,7 @@ const { generateCompletion } = require('./aiProvider');
 /**
  * Generates Truthfulness Rating & Final Technical Interview Report
  */
-const generateTruthfulnessAndReport = async ({ resumeData, jdData, sessionMessages, targetRole, persona, useAI = true }) => {
+const generateTruthfulnessAndReport = async ({ resumeData, jdData, sessionMessages, targetRole, persona, useAI = true }, complete = generateCompletion) => {
   const claimedSkills = resumeData?.skills || (jdData?.requiredSkills ? jdData.requiredSkills.slice(0, 5) : ['JavaScript', 'Software Engineering', 'System Design']);
   const claimedProjects = resumeData?.projects || [];
 
@@ -104,7 +104,7 @@ Return ONLY raw JSON matching schema:
 
   if (!useAI) return fallbackReport({ claimedSkills, qaPairs });
   try {
-    const report = await generateCompletion({
+    const report = await complete({
       systemPrompt,
       userPrompt,
       jsonMode: true,
@@ -140,22 +140,31 @@ const fallbackReport = ({ claimedSkills, qaPairs }) => {
   const avgScore = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 3.5;
   const overall = Math.round((avgScore / 5) * 100);
 
-  const skillConfidence = claimedSkills.map((skill, idx) => {
-    const score = Math.max(2, Math.min(5, Math.floor(avgScore) + (idx % 2 === 0 ? 0 : -1)));
+  const skillConfidence = claimedSkills.map((skill) => {
+    const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const term = new RegExp(`(?:^|[^\\w])${escaped}(?:$|[^\\w])`, 'i');
+    const supporting = qaPairs.filter(({ answer, score }) =>
+      typeof answer === 'string' && Number.isFinite(score) && term.test(answer),
+    );
+    const score = supporting.length
+      ? Math.max(1, Math.min(5, Math.round(supporting.reduce((total, pair) => total + pair.score, 0) / supporting.length)))
+      : 1;
     return {
       skill,
       score,
       status: score >= 4 ? 'strong' : score === 3 ? 'moderate' : 'weak',
-      evidence: `Demonstrated ${score}/5 depth during technical Q&A session.`,
+      evidence: supporting.length
+        ? `${supporting.length} scored answer(s) mentioned this skill. Practice confidence uses those scores.`
+        : 'The scored answers did not demonstrate this skill by name.',
     };
   });
 
   return {
     overallScore: overall,
-    summary: 'Candidate demonstrated solid fundamental concepts with opportunities to deepen system trade-offs.',
+    summary: 'Practice report based on answer scores and matching skill names. Review the interview transcript for context.',
     skillConfidence,
-    strengths: ['Technical communication', 'Code organization'],
-    weaknesses: ['System edge cases', 'Performance optimization under load'],
+    strengths: skillConfidence.filter(({ status }) => status === 'strong').map(({ skill }) => skill),
+    weaknesses: skillConfidence.filter(({ status }) => status === 'weak').map(({ skill }) => skill),
     roadmap: [
       {
         priority: 'High',
