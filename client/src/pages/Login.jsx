@@ -9,8 +9,9 @@ const Login = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [startingDemo, setStartingDemo] = useState(false);
 
-  const { login } = useAuth();
+  const { login, startDemo } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -34,6 +35,19 @@ const Login = () => {
       setError(err.message || 'Failed to sign in. Please check your credentials.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDemo = async () => {
+    setError('');
+    setStartingDemo(true);
+    try {
+      const session = await startDemo();
+      navigate('/interview', { replace: true, state: { demoSession: session } });
+    } catch (err) {
+      setError(err.message || 'Could not start the demo');
+    } finally {
+      setStartingDemo(false);
     }
   };
 
@@ -87,10 +101,14 @@ const Login = () => {
             />
           </div>
 
-          <button type="submit" className="btn btn-primary" disabled={submitting}>
+          <button type="submit" className="btn btn-primary" disabled={submitting || startingDemo}>
             {submitting ? 'Signing in…' : 'Sign In'}
           </button>
         </form>
+
+        <button type="button" className="btn btn-secondary auth-demo" disabled={submitting || startingDemo} onClick={handleDemo}>
+          {startingDemo ? 'Starting demo…' : 'Try a demo interview'}
+        </button>
 
         <div className="auth-footer">
           Don't have an account? <Link to="/register">Create one</Link>

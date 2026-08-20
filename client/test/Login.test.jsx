@@ -19,6 +19,14 @@ const renderLogin = () => render(
 );
 
 describe('Login page', () => {
+  it('starts a demo with one click and without credentials', async () => {
+    const startDemo = vi.fn().mockResolvedValue({ _id: 'demo-session' });
+    useAuth.mockReturnValue({ startDemo });
+    renderLogin();
+    await userEvent.click(screen.getByRole('button', { name: /try a demo interview/i }));
+    await waitFor(() => expect(startDemo).toHaveBeenCalledOnce());
+  });
+
   it('does not attempt to log in when required fields are empty', async () => {
     const login = vi.fn();
     useAuth.mockReturnValue({ login });

@@ -44,6 +44,7 @@ const upload = multer({
 router.post(
   '/upload',
   authMiddleware,
+  authMiddleware.requireAccount,
   (req, res, next) => {
     const ct = req.headers['content-type'] || '';
     if (ct.includes('application/json')) {

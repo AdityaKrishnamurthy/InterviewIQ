@@ -1423,3 +1423,8 @@ a:hover {
   gap: .75rem;
   box-shadow: 0 4px 16px rgb(0 0 0 / .22);
 }
+
+.auth-demo {
+  width: 100%;
+  margin-top: .75rem;
+}

@@ -11,6 +11,7 @@ const {
   evaluateAndGenerateFollowup,
 } = require('../services/adaptiveEngine');
 const { generateTruthfulnessAndReport } = require('../services/report');
+const demo = require('../services/demo');
 
 // @route   GET /api/session/personas
 // @desc    Get list of available company personas
@@ -19,10 +20,32 @@ router.get('/personas', (req, res) => {
   res.json({ personas: PERSONAS });
 });
 
+router.post('/demo', async (_req, res) => {
+  const { user, token } = demo.guest();
+  const session = await sessionStore.create({
+    userId: user.id,
+    companyPersona: 'Startup',
+    targetRole: demo.jd.roleTitle,
+    currentDifficulty: 'medium',
+    topicHistory: [demo.resume.projects[0].name],
+    expiresAt: Date.now() + 60 * 60 * 1000,
+    messages: [{
+      id: crypto.randomUUID(),
+      role: 'interviewer',
+      content: `For this ${demo.jd.roleTitle} interview, let's start with your ${demo.resume.projects[0].name}. How does the API prevent double bookings when two requests arrive at the same time?`,
+      difficulty: 'medium',
+      timestamp: new Date(),
+    }],
+  });
+  if (!session) return res.status(429).json({ message: 'The demo is busy. Try again later.' });
+  res.status(201).json({ user, token, session });
+});
+
 // @route   POST /api/session/start
 // @desc    Start a new adaptive interview session
 // @access  Private
 router.post('/start', authMiddleware, async (req, res) => {
+  if (req.user.demo) return res.status(403).json({ message: 'Start a fresh interview from the demo button.' });
   try {
     const { companyPersona = 'General', targetRole = 'Software Engineer', resumeId, jdId } = req.body;
 
@@ -89,7 +112,7 @@ router.post('/answer', authMiddleware, async (req, res) => {
   try {
     const { sessionId, answer } = req.body;
 
-    if (!sessionId || !answer || !answer.trim()) {
+    if (!sessionId || typeof answer !== 'string' || !answer.trim()) {
       return res.status(400).json({ message: 'Please provide sessionId and answer text' });
     }
 
@@ -105,6 +128,9 @@ router.post('/answer', authMiddleware, async (req, res) => {
 
     if (session.status === 'completed') {
       return res.status(400).json({ message: 'Session is already completed' });
+    }
+    if (req.user.demo && (answer.length > 4000 || session.messages.length >= 21)) {
+      return res.status(400).json({ message: 'Demo interviews allow ten answers of up to 4,000 characters each.' });
     }
 
     // Get last interviewer question
@@ -129,12 +155,13 @@ router.post('/answer', authMiddleware, async (req, res) => {
     const evaluationResult = await evaluateAndGenerateFollowup({
       persona: session.companyPersona,
       targetRole: session.targetRole,
-      resumeData,
-      jdData,
+      resumeData: req.user.demo ? demo.resume : resumeData,
+      jdData: req.user.demo ? demo.jd : jdData,
       currentDifficulty: session.currentDifficulty,
       previousQuestion,
       candidateAnswer: answer,
       sessionHistory: session.messages,
+      useAI: !req.user.demo,
     });
 
     // 1. Record candidate message with score & evaluation
@@ -227,11 +254,12 @@ router.post('/:id/complete', authMiddleware, async (req, res) => {
 
     // Run Truthfulness Checker & Report Generator
     const reportResults = await generateTruthfulnessAndReport({
-      resumeData,
-      jdData,
+      resumeData: req.user.demo ? demo.resume : resumeData,
+      jdData: req.user.demo ? demo.jd : jdData,
       sessionMessages: session.messages,
       targetRole: session.targetRole,
       persona: session.companyPersona,
+      useAI: !req.user.demo,
     });
 
     session.status = 'completed';
@@ -280,10 +308,12 @@ router.get('/:id/report', authMiddleware, async (req, res) => {
       }
 
       const reportResults = await generateTruthfulnessAndReport({
-        resumeData,
+        resumeData: req.user.demo ? demo.resume : resumeData,
+        jdData: req.user.demo ? demo.jd : null,
         sessionMessages: session.messages,
         targetRole: session.targetRole,
         persona: session.companyPersona,
+        useAI: !req.user.demo,
       });
 
       session.status = 'completed';

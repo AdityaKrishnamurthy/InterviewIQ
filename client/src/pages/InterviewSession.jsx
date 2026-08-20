@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import useSpeech from '../hooks/useSpeech';
 import ThemeToggle from '../components/ThemeToggle';
@@ -22,11 +22,12 @@ const getDiff = (d) => ({
 }[d] ?? { color: 'var(--warning)', label: 'Medium' });
 
 const InterviewSession = () => {
-  const [selectedPersona, setSelectedPersona] = useState('General');
-  const [targetRole, setTargetRole]           = useState('Software Engineer');
+  const { state } = useLocation();
+  const [selectedPersona, setSelectedPersona] = useState(state?.demoSession?.companyPersona || 'General');
+  const [targetRole, setTargetRole]           = useState(state?.demoSession?.targetRole || 'Software Engineer');
   const [profileResume, setProfileResume]     = useState(null);
   const [profileJd, setProfileJd]             = useState(null);
-  const [session, setSession]                 = useState(null);
+  const [session, setSession]                 = useState(state?.demoSession || null);
   const [answer, setAnswer]                   = useState('');
   const [starting, setStarting]               = useState(false);
   const [submitting, setSubmitting]           = useState(false);
@@ -34,7 +35,7 @@ const InterviewSession = () => {
   const [lastFeedback, setLastFeedback]       = useState(null);
   const [voiceMode, setVoiceMode]             = useState(false);
 
-  const { token, logout } = useAuth();
+  const { token, logout, user } = useAuth();
   const navigate = useNavigate();
   const messagesEndRef   = useRef(null);
   const prevMsgCountRef  = useRef(0);
@@ -42,7 +43,7 @@ const InterviewSession = () => {
 
   // Fetch active Resume and Job Description on mount
   useEffect(() => {
-    if (!token) return;
+    if (!token || user?.demo) return;
     Promise.all([
       fetch(`${API_BASE_URL}/api/resume/latest`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -77,7 +78,7 @@ const InterviewSession = () => {
         setSelectedPersona('General');
       }
     });
-  }, [token]);
+  }, [token, user?.demo]);
 
   const {
     speak, stopSpeaking, isSpeaking,
@@ -338,6 +339,7 @@ const InterviewSession = () => {
 
               <div className="case-caption-controls">
                 <button onClick={toggleVoiceMode}
+                  hidden={user?.demo}
                   className={`voice-toggle-btn ${voiceMode ? 'active' : ''}`}
                   disabled={!isSttSupported}
                   title={!isSttSupported ? 'Voice mode requires microphone access in a supported browser' : undefined}>

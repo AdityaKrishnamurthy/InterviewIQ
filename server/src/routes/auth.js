@@ -116,6 +116,7 @@ router.post('/login', async (req, res) => {
 // @desc    Get current user profile
 // @access  Private
 router.get('/me', authMiddleware, async (req, res) => {
+  if (req.user.demo) return res.json({ user: req.user });
   try {
     const user = await userStore.findById(req.user.id);
     if (!user) {

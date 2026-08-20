@@ -24,3 +24,7 @@ const authMiddleware = (req, res, next) => {
 };
 
 module.exports = authMiddleware;
+module.exports.requireAccount = (req, res, next) => {
+  if (req.user.demo) return res.status(403).json({ message: 'Create an account to use uploads or transcription.' });
+  next();
+};

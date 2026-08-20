@@ -3,7 +3,7 @@ const { generateCompletion } = require('./aiProvider');
 /**
  * Generates Truthfulness Rating & Final Technical Interview Report
  */
-const generateTruthfulnessAndReport = async ({ resumeData, jdData, sessionMessages, targetRole, persona }) => {
+const generateTruthfulnessAndReport = async ({ resumeData, jdData, sessionMessages, targetRole, persona, useAI = true }) => {
   const claimedSkills = resumeData?.skills || (jdData?.requiredSkills ? jdData.requiredSkills.slice(0, 5) : ['JavaScript', 'Software Engineering', 'System Design']);
   const claimedProjects = resumeData?.projects || [];
 
@@ -102,6 +102,7 @@ Return ONLY raw JSON matching schema:
 
   const userPrompt = `Audit candidate resume claims and generate final report JSON.`;
 
+  if (!useAI) return fallbackReport({ claimedSkills, qaPairs });
   try {
     const report = await generateCompletion({
       systemPrompt,

@@ -14,7 +14,7 @@ const upload = multer({
 // @desc    Server-side transcription fallback for browsers where the native
 //          Web Speech API is unsupported or blocked (e.g. Brave)
 // @access  Private
-router.post('/transcribe', authMiddleware, upload.single('audio'), async (req, res) => {
+router.post('/transcribe', authMiddleware, authMiddleware.requireAccount, upload.single('audio'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ message: 'No audio file provided' });
   }

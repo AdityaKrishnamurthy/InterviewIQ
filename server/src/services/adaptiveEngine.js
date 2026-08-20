@@ -120,6 +120,7 @@ const evaluateAndGenerateFollowup = async ({
   previousQuestion,
   candidateAnswer,
   sessionHistory = [],
+  useAI = true,
 }) => {
   const personaInfo = PERSONAS[persona] || PERSONAS.General;
 
@@ -174,6 +175,7 @@ Return ONLY raw JSON:
 
   const userPrompt = `Evaluate candidate answer and generate next adaptive question.`;
 
+  if (!useAI) return fallbackFollowup(candidateAnswer, currentDifficulty);
   try {
     const parsed = await generateCompletion({
       systemPrompt,
@@ -193,7 +195,12 @@ Return ONLY raw JSON:
     };
   } catch (err) {
     console.warn('AI evaluation warning, using fallback:', err.message);
-    const wordCount = candidateAnswer.split(/\s+/).length;
+    return fallbackFollowup(candidateAnswer, currentDifficulty);
+  }
+};
+
+function fallbackFollowup(candidateAnswer, currentDifficulty) {
+    const wordCount = candidateAnswer.trim().split(/\s+/).filter(Boolean).length;
     let score = 3;
     if (wordCount > 30) score = 4;
     if (wordCount < 10) score = 2;
@@ -214,8 +221,7 @@ Return ONLY raw JSON:
       nextDifficulty,
       topic: 'Technical Deep-Dive',
     };
-  }
-};
+}
 
 module.exports = {
   PERSONAS,

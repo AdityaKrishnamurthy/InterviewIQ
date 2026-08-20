@@ -97,6 +97,16 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
+  const startDemo = async () => {
+    const response = await fetch(`${API_BASE_URL}/api/session/demo`, { method: 'POST' });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || 'Could not start the demo');
+    localStorage.setItem('interviewiq_token', data.token);
+    setToken(data.token);
+    setUser(data.user);
+    return data.session;
+  };
+
   const value = {
     user,
     token,
@@ -104,6 +114,7 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated: !!user && !!token,
     login,
     register,
+    startDemo,
     logout,
   };
 

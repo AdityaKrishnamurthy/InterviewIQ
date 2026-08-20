@@ -11,6 +11,14 @@ const memoryUsers = new Map();
 const memoryResumes = new Map();
 const memoryJobDescriptions = new Map();
 const memorySessions = new Map();
+const demoSessions = new Map();
+
+function activeDemoSessions() {
+  for (const [id, session] of demoSessions) {
+    if (session.expiresAt <= Date.now()) demoSessions.delete(id);
+  }
+  return demoSessions;
+}
 
 const DB_FILE = path.join(__dirname, '../../.local_db.json');
 
@@ -318,6 +326,8 @@ const jdStore = {
 const sessionStore = {
   findByIdAndUserId: async (id, userId) => {
     if (!id || !userId) return null;
+    const guestSession = activeDemoSessions().get(id.toString());
+    if (guestSession) return guestSession.userId === userId.toString() ? guestSession : null;
     if (isDbConnected()) {
       return await Session.findOne({ _id: id, userId });
     }
@@ -330,6 +340,8 @@ const sessionStore = {
 
   findByUserId: async (userId) => {
     if (!userId) return [];
+    const guestSessions = Array.from(activeDemoSessions().values()).filter((session) => session.userId === userId.toString());
+    if (guestSessions.length) return guestSessions;
     if (isDbConnected()) {
       return await Session.find({ userId }).sort({ updatedAt: -1 });
     }
@@ -338,8 +350,8 @@ const sessionStore = {
       .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
   },
 
-  create: async ({ userId, resumeId, companyPersona, targetRole, currentDifficulty, messages, topicHistory }) => {
-    if (isDbConnected()) {
+  create: async ({ userId, resumeId, companyPersona, targetRole, currentDifficulty, messages, topicHistory, expiresAt }) => {
+    if (!expiresAt && isDbConnected()) {
       const s = new Session({
         userId,
         resumeId,
@@ -352,10 +364,13 @@ const sessionStore = {
       await s.save();
       return s;
     }
+    const store = expiresAt ? activeDemoSessions() : memorySessions;
+    if (expiresAt && store.size >= 128) return null;
     const id = new mongoose.Types.ObjectId().toString();
     const session = {
       _id: id,
       userId: userId.toString(),
+      expiresAt,
       resumeId: resumeId ? resumeId.toString() : null,
       companyPersona,
       targetRole,
@@ -371,18 +386,22 @@ const sessionStore = {
       updatedAt: new Date(),
       save: async function () {
         this.updatedAt = new Date();
-        memorySessions.set(this._id, this);
-        saveMemoryStore();
+        if (!expiresAt) {
+          memorySessions.set(this._id, this);
+          saveMemoryStore();
+        }
         return this;
       },
     };
-    memorySessions.set(id, session);
-    saveMemoryStore();
+    store.set(id, session);
+    if (!expiresAt) saveMemoryStore();
     return session;
   },
 
   deleteByIdAndUserId: async (id, userId) => {
     if (!id || !userId) return false;
+    const guestSession = activeDemoSessions().get(id.toString());
+    if (guestSession) return guestSession.userId === userId.toString() && demoSessions.delete(id.toString());
     if (isDbConnected()) {
       const res = await Session.deleteOne({ _id: id, userId });
       return res.deletedCount > 0;
