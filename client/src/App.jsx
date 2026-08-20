@@ -10,11 +10,13 @@ import JobDescriptionUpload from './pages/JobDescriptionUpload';
 import InterviewSession from './pages/InterviewSession';
 import FinalReport from './pages/FinalReport';
 import PrivateRoute from './components/PrivateRoute';
+import ServerWakeStatus from './components/ServerWakeStatus';
 
 function App() {
   return (
     <BrowserRouter>
       <ThemeProvider>
+        <ServerWakeStatus />
         <AuthProvider>
           <Routes>
           <Route path="/login" element={<Login />} />

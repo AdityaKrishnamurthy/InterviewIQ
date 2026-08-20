@@ -1406,3 +1406,20 @@ a:hover {
   right: 1.5rem;
   z-index: 50;
 }
+.server-wake-status {
+  position: fixed;
+  inset: auto 1rem 1rem;
+  z-index: 20;
+  width: min(calc(100% - 2rem), 34rem);
+  margin-inline: auto;
+  padding: .85rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  background: var(--bg-surface);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  box-shadow: 0 4px 16px rgb(0 0 0 / .22);
+}

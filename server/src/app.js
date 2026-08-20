@@ -14,6 +14,9 @@ app.use(cors());
 app.use(express.json());
 
 // API routes
+app.get('/api/ping', (_req, res) => {
+  res.set('Cache-Control', 'no-store').json({ status: 'ok' });
+});
 app.use('/api/auth', authRoutes);
 app.use('/api/resume', resumeRoutes);
 app.use('/api/jd', jdRoutes);
