@@ -2,8 +2,10 @@ const Groq = require('groq-sdk');
 const { toFile } = require('groq-sdk');
 const { GoogleGenAI } = require('@google/genai');
 const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '../../../.env.local') });
-require('dotenv').config();
+if (process.env.NODE_ENV !== 'test') {
+  require('dotenv').config({ path: path.join(__dirname, '../../../.env.local') });
+  require('dotenv').config();
+}
 
 const getGroqClient = () => {
   const apiKey = process.env.GROQ_API_KEY || (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.startsWith('gsk_') ? process.env.GEMINI_API_KEY : null);

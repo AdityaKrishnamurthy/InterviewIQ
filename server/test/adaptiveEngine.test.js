@@ -1,4 +1,4 @@
-const { calculateNextDifficulty, PERSONAS } = require('../src/services/adaptiveEngine');
+const { calculateNextDifficulty, evaluateAndGenerateFollowup, generateInitialQuestion, PERSONAS } = require('../src/services/adaptiveEngine');
 
 describe('calculateNextDifficulty', () => {
   it('escalates from easy to medium on a strong score', () => {
@@ -44,4 +44,45 @@ describe('PERSONAS', () => {
       expect(persona.style).toBeTruthy();
     });
   });
+});
+
+const interview = {
+  persona: 'Google', targetRole: 'Software Engineer', currentDifficulty: 'medium',
+  previousQuestion: 'How does the cache work?', candidateAnswer: 'We set an expiration.',
+};
+
+test.each([[9, 5, 'hard'], [-2, 1, 'easy']])(
+  'bounds score %s to %s and selects %s difficulty',
+  async (raw, score, nextDifficulty) => {
+    const result = await evaluateAndGenerateFollowup(interview, async () => ({ score: raw, nextQuestion: 'Follow-up?' }));
+    expect(result).toMatchObject({ score, nextDifficulty, nextQuestion: 'Follow-up?' });
+  },
+);
+
+test('uses a persona-specific opening prompt', async () => {
+  const prompts = [];
+  const complete = async ({ systemPrompt }) => {
+    prompts.push(systemPrompt);
+    return { greeting: 'Welcome', question: 'How did you build it?' };
+  };
+  await generateInitialQuestion({ ...interview, persona: 'Google' }, complete);
+  await generateInitialQuestion({ ...interview, persona: 'Amazon' }, complete);
+  expect(prompts[0]).toMatch(/algorithmic|complexity/i);
+  expect(prompts[1]).toMatch(/STAR method/);
+});
+
+test('passes an earlier weak topic to the model for retesting', async () => {
+  const result = await evaluateAndGenerateFollowup({
+    ...interview,
+    sessionHistory: [
+      { role: 'candidate', score: 2, content: 'Not sure how JWT refresh tokens work', evaluation: 'Revisit JWT lifetimes.' },
+      { role: 'candidate', score: 5, content: 'Database indexes reduce scans', evaluation: 'Good.' },
+    ],
+  }, async ({ systemPrompt }) => {
+    expect(systemPrompt).toContain('Revisit JWT lifetimes.');
+    expect(systemPrompt).toContain('circle back');
+    expect(systemPrompt).not.toContain('Database indexes reduce scans');
+    return { score: 3, nextQuestion: 'How would you rotate a JWT refresh token?', topic: 'JWT lifetimes' };
+  });
+  expect(result.nextQuestion).toContain('rotate a JWT refresh token');
 });

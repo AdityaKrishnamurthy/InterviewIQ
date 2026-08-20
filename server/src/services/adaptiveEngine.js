@@ -47,7 +47,7 @@ const calculateNextDifficulty = (currentDifficulty, score) => {
 /**
  * Generates initial greeting and first interview question tailored to persona, resume deep-dive, and target JD
  */
-const generateInitialQuestion = async ({ persona, targetRole, resumeData, jdData }) => {
+const generateInitialQuestion = async ({ persona, targetRole, resumeData, jdData }, complete = generateCompletion) => {
   const personaInfo = PERSONAS[persona] || PERSONAS.General;
 
   const skillsText = resumeData?.skills?.join(', ') || 'General Software Engineering';
@@ -66,6 +66,7 @@ Target Job Description (JD) Requirements:
 
   const systemPrompt = `You are a ${personaInfo.name} interviewing a candidate for a ${targetRole} position.
 Style: ${personaInfo.style}
+Focus: ${personaInfo.description}
 
 Candidate Resume Profile:
 - Demonstrated Skills: ${skillsText}
@@ -88,7 +89,7 @@ Return ONLY a JSON object:
   const userPrompt = `Generate initial greeting and first resume deep-dive question for ${targetRole}.`;
 
   try {
-    const parsed = await generateCompletion({
+    const parsed = await complete({
       systemPrompt,
       userPrompt,
       jsonMode: true,
@@ -121,7 +122,7 @@ const evaluateAndGenerateFollowup = async ({
   candidateAnswer,
   sessionHistory = [],
   useAI = true,
-}) => {
+}, complete = generateCompletion) => {
   const personaInfo = PERSONAS[persona] || PERSONAS.General;
 
   // Extract interview memory: weak points (candidate turns where score <= 2)
@@ -142,6 +143,8 @@ Target Job Description (JD) Requirements:
 ` : '';
 
   const systemPrompt = `You are a ${personaInfo.name} interviewing a candidate for a ${targetRole} role.
+Style: ${personaInfo.style}
+Focus: ${personaInfo.description}
 Current Difficulty: ${currentDifficulty}
 
 Previous Question Asked:
@@ -177,7 +180,7 @@ Return ONLY raw JSON:
 
   if (!useAI) return fallbackFollowup(candidateAnswer, currentDifficulty);
   try {
-    const parsed = await generateCompletion({
+    const parsed = await complete({
       systemPrompt,
       userPrompt,
       jsonMode: true,
@@ -195,32 +198,26 @@ Return ONLY raw JSON:
     };
   } catch (err) {
     console.warn('AI evaluation warning, using fallback:', err.message);
-    return fallbackFollowup(candidateAnswer, currentDifficulty);
+    return { ...fallbackFollowup(candidateAnswer, currentDifficulty), providerUnavailable: true };
   }
 };
 
 function fallbackFollowup(candidateAnswer, currentDifficulty) {
-    const wordCount = candidateAnswer.trim().split(/\s+/).filter(Boolean).length;
-    let score = 3;
-    if (wordCount > 30) score = 4;
-    if (wordCount < 10) score = 2;
-
-    const nextDifficulty = calculateNextDifficulty(currentDifficulty, score);
-    return {
-      score,
-      evaluation:
-        score >= 4
-          ? 'Good technical depth and clarity.'
-          : 'Answer was brief; consider elaborating on architectural trade-offs.',
-      nextQuestion:
-        nextDifficulty === 'hard'
-          ? 'How would you scale this design to handle 100x traffic while maintaining sub-50ms latency?'
-          : nextDifficulty === 'medium'
-          ? 'What potential failure modes or memory leaks could occur, and how would you prevent them?'
-          : 'Could you explain the core fundamentals and time complexity of your approach?',
-      nextDifficulty,
-      topic: 'Technical Deep-Dive',
-    };
+  const wordCount = candidateAnswer.trim().split(/\s+/).filter(Boolean).length;
+  const score = wordCount > 30 ? 4 : wordCount < 10 ? 2 : 3;
+  const nextDifficulty = calculateNextDifficulty(currentDifficulty, score);
+  const questions = {
+    hard: 'How would you scale this design to handle 100x traffic while maintaining sub-50ms latency?',
+    medium: 'What potential failure modes or memory leaks could occur, and how would you prevent them?',
+    easy: 'Could you explain the core fundamentals and time complexity of your approach?',
+  };
+  return {
+    score,
+    evaluation: 'Practice score based on answer length. Explain your reasoning and the trade-offs you considered.',
+    nextQuestion: questions[nextDifficulty],
+    nextDifficulty,
+    topic: 'Technical Deep-Dive',
+  };
 }
 
 module.exports = {
